@@ -1,0 +1,8 @@
+name = "ipind-dashboard"
+main = "src/index.js"
+compatibility_date = "2026-12-16"
+
+# Local development only. A deployed Worker cannot reach your laptop's
+# 127.0.0.1 address; use an HTTPS Cloudflare Tunnel origin in production.
+[vars]
+IPIND_API_ORIGIN = "http://127.0.0.1:8000"
