@@ -13,17 +13,12 @@ on `127.0.0.1:8000`:
 
 ```powershell
 npm create cloudflare@latest -- --help
-npx wrangler dev --config cloudflare/wrangler.toml
+npx wrangler@latest dev --config cloudflare/wrangler.toml
 ```
 
 Open the local URL printed by Wrangler (normally http://localhost:8787).
 The Worker forwards the dashboard and API calls to the local FastAPI server.
 
-If Wrangler is not installed, install it with:
-
-```powershell
-npm install --save-dev wrangler
-```
 
 ## Deploying to Cloudflare
 
