@@ -1,57 +1,68 @@
-# IPIND dashboard on Cloudflare Workers
+# IPIND Dashboard and MCP Portal on Cloudflare Workers
 
-This Worker is a same-origin reverse proxy for the existing IPIND FastAPI
-dashboard. It keeps the current dashboard UI and forwards API requests to the
-Python service, so browser code does not need a separately exposed API URL.
+This Worker serves the existing IPIND FastAPI dashboard, an informational MCP
+Portal at `/portal`, and a Streamable HTTP MCP endpoint at `/mcp`.
 
-## Local development (API remains on this laptop)
+## MCP capabilities
 
-Requirements: Node.js/npm and a Cloudflare account for Wrangler.
+The MCP endpoint implements JSON-RPC 2.0 with protocol version
+`2025-03-26`. It exposes these tools:
 
-From the repository root, in a second terminal while the IPIND API is running
-on `127.0.0.1:8000`:
+- `ipind_health` — API and model health.
+- `ipind_parse_query` — parse a natural-language design request.
+- `ipind_predict` — predict properties for SMILES structures.
+- `ipind_validate` — validate up to 10 candidate structures.
+- `ipind_design` — submit an asynchronous design job.
+- `ipind_job_status` — retrieve a design job's status/result.
+
+Every MCP request requires the `Authorization: Bearer <MCP_API_KEY>` header.
+Tools that access protected IPIND functions also require a short-lived IPIND
+JWT in their arguments. The IPIND API's existing role and permission checks
+remain authoritative. Never place either token in source control or chat.
+
+## Local development
+
+Requirements: Node.js/npm and the IPIND API running on `127.0.0.1:8000`.
+
+From the repository root:
 
 ```powershell
-npm create cloudflare@latest -- --help
 npx wrangler@latest dev --config cloudflare/wrangler.toml
 ```
 
-Open the local URL printed by Wrangler (normally http://localhost:8787).
-The Worker forwards the dashboard and API calls to the local FastAPI server.
-
+Open the local URL printed by Wrangler (normally `http://localhost:8787`).
+The dashboard is at `/`, and the MCP Portal is at `/portal`. For local MCP
+testing, set a local `MCP_API_KEY` secret in Wrangler before sending requests.
 
 ## Deploying to Cloudflare
 
 A deployed Worker cannot connect to `127.0.0.1` on your laptop. To use the
-deployed dashboard with the API on this machine, first create a Cloudflare
-Tunnel to the API's loopback address and protect that hostname with a
-Cloudflare Access self-hosted application. Keep the API bound to
-`127.0.0.1:8000`; do not bind it to `0.0.0.0`.
+deployed dashboard with the API on this machine, create a Cloudflare Tunnel
+to the API's loopback address and protect that hostname with a Cloudflare
+Access self-hosted application. Keep the API bound to `127.0.0.1:8000`;
+do not bind it to `0.0.0.0`.
 
-Then, from the repository root:
+Configure these Worker values in the Cloudflare dashboard:
 
-```powershell
-npx wrangler secret put IPIND_API_ORIGIN --config cloudflare/wrangler.toml
-npx wrangler secret put CF_ACCESS_CLIENT_ID --config cloudflare/wrangler.toml
-npx wrangler secret put CF_ACCESS_CLIENT_SECRET --config cloudflare/wrangler.toml
-npx wrangler deploy --config cloudflare/wrangler.toml
-```
+- Variable `IPIND_API_ORIGIN`: the HTTPS origin of the Tunnel
+  (for example `https://ipind-api.example.com`).
+- Secret `MCP_API_KEY`: a long, random secret used by MCP clients.
+- Secrets `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`: a
+  Cloudflare Access service token authorized to reach the Tunnel.
 
-When prompted, enter the HTTPS origin of the Tunnel (for example,
-`https://ipind-api.example.com`) and the Cloudflare Access service-token
-credentials. Do not put these values in source control or paste them into
-chat. Configure Cloudflare Access to protect the Worker hostname for your
-own identity as well; the service token is only for Worker-to-Tunnel traffic.
+Then deploy the Worker from the GitHub-connected Cloudflare Workers project.
+Protect the Worker hostname itself with Cloudflare Access as well; the
+service token is only for Worker-to-Tunnel traffic.
 
-If you only want local use, stop after the Local development section and do
-not deploy a public Worker.
+If you only want local use, do not deploy a public Worker.
 
 ## Security notes
 
 - The Worker never stores application passwords, JWT signing keys, database
   keys, or TOTP secrets in browser code.
 - The FastAPI application's existing login and role checks remain in force.
+- MCP access is denied unless `MCP_API_KEY` is configured.
 - The local API must remain bound to loopback. A public Worker hostname must
   be protected by Cloudflare Access; a Tunnel alone is not an access policy.
-- Keep `IPIND_API_ORIGIN` HTTPS for deployed environments. The Worker rejects
-  non-local HTTP origins.
+- Keep `IPIND_API_ORIGIN` HTTPS for deployed environments. The Worker
+  rejects non-local HTTP origins.
