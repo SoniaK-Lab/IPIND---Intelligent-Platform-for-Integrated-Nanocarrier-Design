@@ -150,13 +150,12 @@ export async function handleMcp(request, env) {
       status: 405, headers: { allow: "POST", "cache-control": "no-store" }
     });
   }
-  if (env.MCP_API_KEY) {
-    const supplied = request.headers.get("authorization") || "";
-    if (supplied !== `Bearer ${env.MCP_API_KEY}`) {
-      return new Response("Unauthorized", { status: 401, headers: { "cache-control": "no-store" } });
-    }
-  } else if (env.NODE_ENV === "production") {
-    return new Response("MCP_API_KEY must be configured before production use.", { status: 503 });
+  if (!env.MCP_API_KEY) {
+    return new Response("MCP_API_KEY must be configured before MCP use.", { status: 503 });
+  }
+  const supplied = request.headers.get("authorization") || "";
+  if (supplied !== `Bearer ${env.MCP_API_KEY}`) {
+    return new Response("Unauthorized", { status: 401, headers: { "cache-control": "no-store" } });
   }
 
   let message;
